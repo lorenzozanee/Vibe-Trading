@@ -88,8 +88,14 @@ def prepare_tool_call(
         ), decision.elapsed_ms)
 
     def post_result(result: str, status: str) -> None:
+        # A returned payload can still report a failed call; classify the same
+        # redacted text the thread classifies. Timeout, cancellation and worker
+        # exceptions already arrive as errors and keep that status.
+        safe_result = redact_tool_result(result)
+        if status == "ok" and not _is_tool_success(safe_result):
+            status = "error"
         hooks.run("PostToolUse", {
-            **payload, "result": redact_tool_result(result), "status": status,
+            **payload, "result": safe_result, "status": status,
         })
 
     return PreparedToolCall(arguments, post_result)
